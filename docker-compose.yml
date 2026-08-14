@@ -1,0 +1,48 @@
+version: '3.8'
+
+services:
+  recommend_db:
+    image: mysql:8.0
+    container_name: recommend_db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: recommend_problem
+      MYSQL_USER: django
+      MYSQL_PASSWORD: django123
+    ports:
+      - "3307:3306"
+    volumes:
+      - recommend_mysql_data:/var/lib/mysql
+      - ./recommend_problem.sql:/docker-entrypoint-initdb.d/init.sql
+
+  recommend_web:
+    networks:
+      default:
+        aliases:
+          - recommendweb
+          - recommend-web
+    build: .
+    container_name: recommend_web
+    restart: always
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./code:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      - recommend_db
+    environment:
+      MYSQL_DATABASE: recommend_problem
+      MYSQL_USER: django
+      MYSQL_PASSWORD: django123
+      MYSQL_HOST: recommend_db
+      MYSQL_PORT: 3306
+      ALLOWED_HOSTS: "*"
+volumes:
+  recommend_mysql_data:
+networks:
+  oj_default:
+    external: true

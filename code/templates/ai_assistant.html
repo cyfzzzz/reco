@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<body>
+<div class="layui-fluid layadmin-maillist-fluid">
+  <div class="layui-row layui-col-space15">
+    <div class="layui-col-md12">
+      <div class="layui-card">
+        <div class="layui-card-header" style="font-size:18px;font-weight:bold;">
+          <i class="layui-icon layui-icon-util" style="font-size:18px;"></i> AI 助教
+        </div>
+        <div class="layui-card-body">
+          <blockquote class="layui-elem-quote layui-text" style="margin-bottom:20px;">
+            AI 助教将为你分析当前推荐题目的理由，并制定个性化学习路径规划。
+            <br>点击下方按钮，AI 将基于你的做题记录和推荐结果进行分析。
+          </blockquote>
+          <button class="layui-btn layui-btn-lg layui-btn-normal" id="btnAiAnalyze" style="background-color:#5FB878;">
+            <i class="layui-icon layui-icon-senior"></i> 开始 AI 分析
+          </button>
+          <span id="statusText" style="margin-left:15px;color:#999;"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="layui-col-md6" id="explanationCard" style="display:none;">
+      <div class="layui-card">
+        <div class="layui-card-header" style="font-weight:bold;">
+          <i class="layui-icon layui-icon-read"></i> 题目推荐理由
+        </div>
+        <div class="layui-card-body md-content" id="explanationContent" style="line-height:1.8;min-height:200px;">
+        </div>
+      </div>
+    </div>
+
+    <div class="layui-col-md6" id="learningPathCard" style="display:none;">
+      <div class="layui-card">
+        <div class="layui-card-header" style="font-weight:bold;">
+          <i class="layui-icon layui-icon-template-1"></i> 学习路径规划
+        </div>
+        <div class="layui-card-body md-content" id="learningPathContent" style="line-height:1.8;min-height:200px;">
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+</body>
+{% endblock %}
+{% block js %}
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+mermaid.initialize({ startOnLoad: false, theme: 'default', securityLevel: 'loose' });
+</script>
+<script>
+layui.config({
+  base: '{% static "layuiadmin/" %}'
+}).extend({
+  index: 'lib/index'
+}).use(['index', 'jquery', 'layer', 'element'], function(){
+  var $ = layui.$,
+      layer = layui.layer,
+      element = layui.element;
+
+  function renderMermaid(container) {
+    if (typeof mermaid === 'undefined') return;
+    var mermaidDivs = container.querySelectorAll('.mermaid');
+    if (mermaidDivs.length === 0) return;
+    try { mermaid.run({ nodes: mermaidDivs }); } catch(e) {}
+  }
+
+  function setContent(container, html) {
+    container.innerHTML = html;
+    renderMermaid(container);
+  }
+
+  $('#btnAiAnalyze').on('click', function(){
+    var $btn = $(this);
+    $btn.prop('disabled', true).addClass('layui-btn-disabled');
+    $('#statusText').text('AI 正在分析中，请耐心等待...').css('color', '#FFB800');
+    $('#explanationCard').hide();
+    $('#learningPathCard').hide();
+
+    $.ajax({
+      type: 'GET',
+      url: '/api/ai/assistant/',
+      dataType: 'json',
+      timeout: 120000,
+      success: function(res){
+        if (res.status === 'success') {
+          if (res.explanation) {
+            setContent($('#explanationContent')[0], res.explanation);
+            $('#explanationCard').fadeIn();
+          } else if (res.explanation_error) {
+            $('#explanationContent').html('<p style="color:#FF5722;">生成推荐理由失败：' + res.explanation_error + '</p>');
+            $('#explanationCard').fadeIn();
+          }
+
+          if (res.learning_path) {
+            setContent($('#learningPathContent')[0], res.learning_path);
+            $('#learningPathCard').fadeIn();
+          } else if (res.learning_path_error) {
+            $('#learningPathContent').html('<p style="color:#FF5722;">生成学习路径失败：' + res.learning_path_error + '</p>');
+            $('#learningPathCard').fadeIn();
+          }
+
+          if (res.explanation || res.learning_path) {
+            $('#statusText').text('分析完成！').css('color', '#5FB878');
+          } else {
+            $('#statusText').text('分析失败，请检查 API Key 配置后重试').css('color', '#FF5722');
+          }
+        } else {
+          layer.msg(res.msg || '请求失败');
+          $('#statusText').text('请求失败').css('color', '#FF5722');
+        }
+      },
+      error: function(xhr){
+        var msg = '网络请求失败';
+        if (xhr.status === 401) {
+          msg = '请先登录';
+        }
+        layer.msg(msg);
+        $('#statusText').text('请求失败：' + msg).css('color', '#FF5722');
+      },
+      complete: function(){
+        $btn.prop('disabled', false).removeClass('layui-btn-disabled');
+      }
+    });
+  });
+});
+</script>
+{% endblock js %}

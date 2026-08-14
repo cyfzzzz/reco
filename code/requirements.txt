@@ -1,0 +1,13 @@
+numpy==2.0.2
+django==4.2.20
+requests==2.32.3
+pymysql==1.1.1
+psutil==7.0.0
+urllib3==1.26.20
+pyecharts
+cryptography>=41.0.0  # MySQL auth support
+
+# 生产环境依赖
+gunicorn==21.2.0
+python-dotenv==1.0.0
+whitenoise==6.6.0  # 静态文件服务
